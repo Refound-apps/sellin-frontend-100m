@@ -24,7 +24,6 @@ export default function OffersList({ mode = 'user' }: OffersListProps) {
   const supabase = useMemo(() => createClient(), []);
   const searchParams = useSearchParams();
   const urlAccountParam = searchParams?.get('account') || searchParams?.get('seller') || null;
-  const showOnboarding = searchParams?.get('onboarding') === '1';
 
   // Offers state
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -570,12 +569,12 @@ export default function OffersList({ mode = 'user' }: OffersListProps) {
         </div>
       </div>
 
-      {/* Trial / first-value activation */}
-      {mode === 'user' && !userLoading && (showOnboarding || (offers.length === 0 && !searchQuery && !loading)) && (
+      {/* Trial / first-value activation – zobrazuje se pouze novým prodejcům před vložením prvního inzerátu */}
+      {mode === 'user' && !userLoading && !loading && !searchQuery && !isFiltered && offers.length === 0 && (
         <div className="mb-6">
           <TrialOnboardingChecklist
             hasPairedAccounts={pairedAccounts.length > 0}
-            hasOffers={offers.length > 0}
+            hasOffers={false}
           />
         </div>
       )}
