@@ -154,6 +154,16 @@ export function getConditionInfo(condition: string | null | undefined): {
       description: 'Inzerát byl úspěšně stažen z inzertního portálu.',
     };
   }
+  if (c === 'error_create_cookie' || c.includes('cookie')) {
+    return {
+      label: 'Chyba nahrání – neplatné cookie',
+      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/90',
+      dotClass: 'bg-amber-500',
+      isError: true,
+      icon: '🍪',
+      description: condition || 'Platnost cookie pro Bazoš vypršela nebo je nutné nové telefonní SMS ověření.',
+    };
+  }
   if (c === 'error_create' || c === 'error_created_no_link' || c === 'error_create_during_renewal') {
     return {
       label: 'Chyba nahrání',

@@ -9,6 +9,7 @@ const EXCLUDED_CONDITIONS = [
   'ok_deleted',
   'error_create',
   'error_create_blocked',
+  'error_create_cookie',
   'error_create_during_renewal',
   'ok_blocked',
   'app_archive',
