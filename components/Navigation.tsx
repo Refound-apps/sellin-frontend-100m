@@ -5,18 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import AdminWebTrafficStats from '@/components/admin/AdminWebTrafficStats';
-
-/** Session cookie — bez `seller` middleware přesměruje admina z `/` na `/admin/offers`. */
-const ADMIN_VIEW_COOKIE = 'prodejomat_admin_view';
-
-function setAdminViewPreference(view: 'seller' | 'admin') {
-  if (typeof document === 'undefined') return;
-  if (view === 'seller') {
-    document.cookie = `${ADMIN_VIEW_COOKIE}=seller; path=/; SameSite=Lax`;
-  } else {
-    document.cookie = `${ADMIN_VIEW_COOKIE}=; path=/; Max-Age=0; SameSite=Lax`;
-  }
-}
+import AdminViewToggle from '@/components/AdminViewToggle';
+import { setAdminViewPreference } from '@/lib/admin-view';
 
 export default function Navigation() {
   const pathname = usePathname();
@@ -24,9 +14,26 @@ export default function Navigation() {
   const supabase = createClient();
 
   const [user, setUser] = useState<{ email?: string; id?: string } | null>(null);
-  const [role, setRole] = useState<'admin' | 'seller' | null>(null);
+  const [role, setRole] = useState<'admin' | 'seller' | null>(() => {
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname.startsWith('/admin')) {
+        return 'admin';
+      }
+      try {
+        const cached = localStorage.getItem('prodejomat_user_role');
+        if (cached === 'admin' || cached === 'seller') return cached;
+      } catch {}
+    }
+    return null;
+  });
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setMobileOpen(false);
+  }
 
   useEffect(() => {
     async function fetchUserRole(authUser: { id: string; email?: string | null }) {
@@ -41,6 +48,9 @@ export default function Navigation() {
 
         const resolvedRole = (credential?.role as 'admin' | 'seller') ?? 'seller';
         setRole(resolvedRole);
+        try {
+          localStorage.setItem('prodejomat_user_role', resolvedRole);
+        } catch {}
       } catch (err) {
         console.error('Error fetching user role:', err);
         setRole('seller');
@@ -79,6 +89,9 @@ export default function Navigation() {
       } else {
         setUser(null);
         setRole(null);
+        try {
+          localStorage.removeItem('prodejomat_user_role');
+        } catch {}
       }
     });
 
@@ -87,14 +100,14 @@ export default function Navigation() {
     };
   }, [supabase]);
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  // Admin už je v prodejcovské appce (např. /create) → zapamatovat volbu, ať `/` nevrací do admina
+  // Synchronizovat preferenci režimu se sekcí, ve které se uživatel právě nachází
   useEffect(() => {
     if (role !== 'admin') return;
-    if (pathname.startsWith('/admin') || pathname.startsWith('/login') || pathname.startsWith('/shop')) {
+    if (pathname.startsWith('/admin')) {
+      setAdminViewPreference('admin');
+      return;
+    }
+    if (pathname.startsWith('/login') || pathname.startsWith('/shop')) {
       return;
     }
     const sellerPaths = ['/', '/create', '/accounts', '/rezervace', '/eshop'];
@@ -105,6 +118,9 @@ export default function Navigation() {
 
   const handleLogout = async () => {
     setAdminViewPreference('admin');
+    try {
+      localStorage.removeItem('prodejomat_user_role');
+    } catch {}
     await supabase.auth.signOut();
     router.push('/login');
     router.refresh();
@@ -237,26 +253,7 @@ export default function Navigation() {
           <AdminWebTrafficStats compact />
 
           {role === 'admin' && (
-            <div
-              className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]"
-              role="group"
-              aria-label="Režim zobrazení"
-            >
-              <Link
-                href="/"
-                onClick={() => setAdminViewPreference('seller')}
-                className="flex-1 rounded-md px-2 py-1.5 text-center font-medium text-slate-500 transition hover:text-slate-900"
-              >
-                Prodejce
-              </Link>
-              <Link
-                href="/admin/offers"
-                onClick={() => setAdminViewPreference('admin')}
-                className="flex-1 rounded-md bg-white px-2 py-1.5 text-center font-semibold text-slate-950 shadow-2xs"
-              >
-                Admin
-              </Link>
-            </div>
+            <AdminViewToggle variant="sidebar" />
           )}
 
           {user ? (
@@ -290,16 +287,19 @@ export default function Navigation() {
       <>
         <div className="fixed inset-y-0 left-0 z-40 hidden lg:block">{renderSidebar()}</div>
 
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur-xl lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-700"
-            aria-label="Otevřít menu"
-          >
-            Menu
-          </button>
-          <span className="text-sm font-bold text-slate-950">Administrace</span>
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur-xl lg:hidden">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-700"
+              aria-label="Otevřít menu"
+            >
+              Menu
+            </button>
+            <span className="text-sm font-bold text-slate-950">Administrace</span>
+          </div>
+          {role === 'admin' && <AdminViewToggle variant="compact" />}
         </header>
 
         {mobileOpen && (
@@ -403,36 +403,7 @@ export default function Navigation() {
           <div className="flex items-center gap-3">
             {/* Decentní, subtilní přepínač výhradně pro administrátory */}
             {role === 'admin' && (
-              <div
-                className="flex items-center rounded-lg bg-slate-100/90 p-0.5 border border-slate-200/80 text-[11px]"
-                role="group"
-                aria-label="Režim zobrazení"
-              >
-                <Link
-                  href="/"
-                  title="Přepnout do portálu prodejce"
-                  onClick={() => setAdminViewPreference('seller')}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-all ${
-                    !isAdminSection
-                      ? 'bg-white text-slate-950 font-semibold shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  Prodejce
-                </Link>
-                <Link
-                  href="/admin/offers"
-                  title="Přepnout do administrace"
-                  onClick={() => setAdminViewPreference('admin')}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-all ${
-                    isAdminSection
-                      ? 'bg-white text-slate-950 font-semibold shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  Admin
-                </Link>
-              </div>
+              <AdminViewToggle variant="header" />
             )}
 
             {user ? (
@@ -481,13 +452,7 @@ export default function Navigation() {
         {user && (
           <div className="flex items-center gap-1 overflow-x-auto pb-3 pt-1 md:hidden">
             {role === 'admin' && (
-              <Link
-                href="/admin/offers"
-                onClick={() => setAdminViewPreference('admin')}
-                className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-900 shadow-2xs mr-1"
-              >
-                ↔ Přepnout na Admin
-              </Link>
+              <AdminViewToggle variant="compact" className="mr-1 shrink-0" />
             )}
             {currentNavItems.map((item) => {
               const isActive = item.exact

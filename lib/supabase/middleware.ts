@@ -57,6 +57,20 @@ export async function updateSession(request: NextRequest) {
 
   // Session cookie: admin může přepnout na Prodejce (/); bez něj je výchozí vstup /admin/offers
   const ADMIN_VIEW_COOKIE = 'prodejomat_admin_view';
+  const urlView = request.nextUrl.searchParams.get('view');
+  if (urlView === 'seller') {
+    supabaseResponse.cookies.set(ADMIN_VIEW_COOKIE, 'seller', {
+      path: '/',
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: 'lax',
+    });
+  } else if (urlView === 'admin') {
+    supabaseResponse.cookies.set(ADMIN_VIEW_COOKIE, 'admin', {
+      path: '/',
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: 'lax',
+    });
+  }
 
   // Pokud je přihlášen a jde na /login -> přesměrovat podle role
   // (admin defaultně do admin appky; přepínač Prodejce na / musí zůstat dostupný)
@@ -95,15 +109,41 @@ export async function updateSession(request: NextRequest) {
 
     // První náběh admina na / → /admin/offers (Prodejce přepínač nastaví cookie a / pak nechá)
     if (role === 'admin' && pathname === '/') {
-      const prefersSeller = request.cookies.get(ADMIN_VIEW_COOKIE)?.value === 'seller';
+      const cookiePref = request.cookies.get(ADMIN_VIEW_COOKIE)?.value;
+      const prefersSeller = urlView === 'seller' || cookiePref === 'seller';
+
+      if (urlView === 'seller' || (prefersSeller && cookiePref !== 'seller')) {
+        supabaseResponse.cookies.set(ADMIN_VIEW_COOKIE, 'seller', {
+          path: '/',
+          maxAge: 60 * 60 * 24 * 365,
+          sameSite: 'lax',
+        });
+      }
+
       if (!prefersSeller) {
-        const url = request.nextUrl.clone();
-        url.pathname = '/admin/offers';
-        return NextResponse.redirect(url);
+        // Kontrola prefetchu: router prefetch NESMÍ být přesměrován na /admin/offers,
+        // protože by to otrávilo klientskou router cache Next.js (pak toggle nereaguje na klik)!
+        const isPrefetch =
+          request.headers.get('next-router-prefetch') === '1' ||
+          request.headers.get('purpose') === 'prefetch' ||
+          request.headers.get('x-nextjs-data') !== null;
+
+        if (!isPrefetch) {
+          const url = request.nextUrl.clone();
+          url.pathname = '/admin/offers';
+          return NextResponse.redirect(url);
+        }
       }
     }
 
     if (isAdminRoute) {
+      if (urlView === 'admin') {
+        supabaseResponse.cookies.set(ADMIN_VIEW_COOKIE, 'admin', {
+          path: '/',
+          maxAge: 60 * 60 * 24 * 365,
+          sameSite: 'lax',
+        });
+      }
       if (role !== 'admin') {
         // Uživatel není admin -> přesměrovat na domovskou stránku /
         const url = request.nextUrl.clone();

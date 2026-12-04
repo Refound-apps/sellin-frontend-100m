@@ -9,6 +9,7 @@ const EXCLUDED_CONDITIONS = [
   'ok_deleted',
   'error_create',
   'error_create_blocked',
+  'error_create_during_renewal',
   'ok_blocked',
   'app_archive',
   'app_delete',
@@ -80,6 +81,66 @@ function parseEmails(raw: unknown): string[] {
   const text = String(raw || '').trim();
   if (!text) return [];
   return [...new Set(text.split(/[,;\s]+/).map((e) => e.trim()).filter(Boolean))];
+}
+
+/** Rozšíří zadané e-maily o všechny spárované účty přes sbazar_email (např. duplux@seznam.cz -> 14 účtů). */
+async function expandPairedEmails(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  seeds: string[]
+): Promise<string[]> {
+  if (seeds.length === 0) return [];
+
+  const clauses = seeds.flatMap((s) => {
+    const clean = s.replace(/%/g, '').trim();
+    const pattern = clean.includes('@') ? clean : `%${clean}%`;
+    return [
+      `email.ilike."${pattern}"`,
+      `sbazar_email.ilike."${pattern}"`,
+      `bazos_email.ilike."${pattern}"`,
+    ];
+  });
+
+  const { data: matched } = await supabase
+    .from('credential_pg')
+    .select('email, sbazar_email, bazos_email')
+    .or(clauses.join(','));
+
+  const sbazarEmails = new Set<string>();
+  const allEmails = new Set<string>();
+
+  for (const s of seeds) {
+    if (s.includes('@')) allEmails.add(s.toLowerCase().trim());
+  }
+
+  for (const row of matched || []) {
+    if (row.email) allEmails.add(row.email.toLowerCase().trim());
+    if (row.bazos_email) allEmails.add(row.bazos_email.toLowerCase().trim());
+    if (row.sbazar_email) {
+      const sb = row.sbazar_email.toLowerCase().trim();
+      sbazarEmails.add(sb);
+      allEmails.add(sb);
+    }
+  }
+
+  if (sbazarEmails.size > 0) {
+    const siblingClauses = Array.from(sbazarEmails).flatMap((sb) => [
+      `sbazar_email.ilike."${sb}"`,
+      `email.ilike."${sb}"`,
+    ]);
+
+    const { data: siblings } = await supabase
+      .from('credential_pg')
+      .select('email, sbazar_email, bazos_email')
+      .or(siblingClauses.join(','));
+
+    for (const row of siblings || []) {
+      if (row.email) allEmails.add(row.email.toLowerCase().trim());
+      if (row.bazos_email) allEmails.add(row.bazos_email.toLowerCase().trim());
+      if (row.sbazar_email) allEmails.add(row.sbazar_email.toLowerCase().trim());
+    }
+  }
+
+  return allEmails.size > 0 ? Array.from(allEmails) : seeds;
 }
 
 /** Keep only the newest detail row per offer (same as cron DISTINCT ON). */
@@ -176,6 +237,7 @@ async function loadOfferDetailRows(
       .not('condition', 'in', `(${EXCLUDED_CONDITIONS.join(',')})`)
       .or('platform_blocked.is.null,platform_blocked.eq.false')
       .or('skip_renew.is.null,skip_renew.eq.false')
+      .like('link', 'http%')
       .order('next_date_renew', { ascending: true, nullsFirst: true })
       .range(cursor, cursor + pageSize - 1);
 
@@ -343,6 +405,7 @@ async function countTillToday(
     .not('condition', 'in', `(${EXCLUDED_CONDITIONS.join(',')})`)
     .or('platform_blocked.is.null,platform_blocked.eq.false')
     .or('skip_renew.is.null,skip_renew.eq.false')
+    .like('link', 'http%')
     .neq('autorenew_freq', 'Neobnovovat')
     .gte('next_date_renew', from)
     .lte('next_date_renew', to);
@@ -370,7 +433,8 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const emails = parseEmails(searchParams.get('email') || searchParams.get('emails'));
+    const rawEmails = parseEmails(searchParams.get('email') || searchParams.get('emails'));
+    const emails = await expandPairedEmails(supabase, rawEmails);
     const max = Math.min(Math.max(Number(searchParams.get('max') || 50) || 50, 1), 10000);
     const offset = Math.max(Number(searchParams.get('offset') || 0) || 0, 0);
     const marketplace = parseMarketplace(searchParams.get('marketplace'));
@@ -428,17 +492,19 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const emails = parseEmails(body?.email ?? body?.emails);
-    const max = Math.min(Math.max(Number(body?.max ?? 10) || 10, 1), 500);
-    const offset = Math.max(Number(body?.offset ?? 0) || 0, 0);
-    const marketplace = parseMarketplace(body?.marketplace);
+    const rawEmails = parseEmails(body?.email ?? body?.emails);
 
-    if (emails.length === 0) {
+    if (rawEmails.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Zadej alespoň jeden e-mail účtu.' },
         { status: 400 }
       );
     }
+
+    const emails = await expandPairedEmails(supabase, rawEmails);
+    const max = Math.min(Math.max(Number(body?.max ?? 10) || 10, 1), 500);
+    const offset = Math.max(Number(body?.offset ?? 0) || 0, 0);
+    const marketplace = parseMarketplace(body?.marketplace);
 
     const { items, vouchers, creds } = await loadForceRenewCandidates(supabase, {
       emails,

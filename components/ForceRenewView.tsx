@@ -326,7 +326,9 @@ export default function ForceRenewView() {
                 ) : items.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-3 py-6 text-center text-slate-400">
-                      Žádné záznamy pro aktuální filtr.
+                      {tillTodayOnly
+                        ? 'Žádné inzeráty s termínem do dneška. Pro zobrazení všech nadcházejících inzerátů k vynucené obnově odškrtněte „Renew till today“.'
+                        : 'Žádné záznamy pro aktuální filtr.'}
                     </td>
                   </tr>
                 ) : (
