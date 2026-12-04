@@ -24,7 +24,13 @@ interface BazosAccountsModalProps {
 
 function hasBazosBkod(account?: User | null): boolean {
   if (!account) return false;
-  return Boolean(account.bazos_bkod?.trim() || account.cookies?.has_bazos_bkod);
+  const hasCode = Boolean(account.bazos_bkod?.trim() || account.cookies?.has_bazos_bkod);
+  if (!hasCode) return false;
+  const status = String(account.status_cz || '').toLowerCase().trim();
+  if (status === 'not working' || status === 'chyba' || status.includes('not working')) {
+    return false;
+  }
+  return true;
 }
 
 function normalizeCzPhone(input: string): string {
@@ -849,48 +855,112 @@ export default function BazosAccountsModal({
           {viewMode === 'overview' && (
             <div className="p-6 sm:p-8 space-y-6 overflow-y-auto">
               {/* Account Status Card */}
-              <div className="rounded-3xl border border-emerald-200/90 bg-gradient-to-b from-emerald-50/80 to-white p-6 shadow-sm">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                      Připraveno k okamžitému prodeji
-                    </span>
-                    <h4 className="mt-2 text-xl font-black text-slate-950">
-                      {form.bazos_name || currentAccount?.bazos_name || 'Bazoš prodejní profil'}
-                    </h4>
-                    <p className="mt-0.5 text-xs text-slate-500 font-mono">
-                      {currentAccount?.email}
-                    </p>
+              {String(form.status_cz || currentAccount?.status_cz || '').toLowerCase().includes('not working') ? (
+                <div className="rounded-3xl border border-amber-300/90 bg-gradient-to-b from-amber-50/90 via-amber-50/50 to-white p-6 shadow-sm">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/90 px-3 py-1 text-xs font-bold text-amber-950">
+                        <span className="h-2 w-2 rounded-full bg-amber-600 animate-ping" />
+                        Vyžaduje opětovné ověření přes SMS
+                      </span>
+                      <h4 className="mt-2 text-xl font-black text-slate-950">
+                        {form.bazos_name || currentAccount?.bazos_name || 'Bazoš prodejní profil'}
+                      </h4>
+                      <p className="mt-0.5 text-xs text-slate-500 font-mono">
+                        {currentAccount?.email}
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-xs text-slate-400 font-medium">Telefon pro inzerci:</p>
+                      <p className="text-sm font-black text-slate-900">
+                        {form.telephone1 || currentAccount?.telephone1 || 'Neuvedeno'}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="text-right">
-                    <p className="text-xs text-slate-400 font-medium">Telefon pro inzerci:</p>
-                    <p className="text-sm font-black text-slate-900">
-                      {form.telephone1 || currentAccount?.telephone1 || 'Neuvedeno'}
-                    </p>
-                  </div>
-                </div>
+                  <p className="mt-3 text-xs text-amber-900 font-medium bg-amber-100/70 p-3 rounded-2xl border border-amber-200/80">
+                    Bazoš zneplatnil přihlašovací session a před dalším vystavením nebo obnovením inzerátů vyžaduje autorizaci mobilního čísla.
+                  </p>
 
-                <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-emerald-200/60 pt-4 text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Město odběru:</span>
-                    <span className="font-bold text-slate-800">
-                      {form.location || currentAccount?.location || 'ČR'}
-                    </span>
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-amber-200/60 pt-4 text-xs">
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Město odběru:</span>
+                      <span className="font-bold text-slate-800">
+                        {form.location || currentAccount?.location || 'ČR'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Auto-obnova:</span>
+                      <span className="font-bold text-amber-800">
+                        Pozastavena (čeká na SMS)
+                      </span>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <span className="text-slate-400 block text-[11px]">Stav Bazoš B-kódu:</span>
+                      <span className="font-bold text-amber-800">⚠ Expiroval / Vyžaduje SMS</span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Auto-obnova:</span>
-                    <span className="font-bold text-emerald-700">
-                      Zapnuta (každých 60 dní)
-                    </span>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <span className="text-slate-400 block text-[11px]">Stav Bazoš B-kódu:</span>
-                    <span className="font-bold text-emerald-700">✓ Aktivní</span>
+
+                  <div className="mt-5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWizardStep('phone');
+                        setWizardError(null);
+                        setViewMode('wizard');
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-500 px-5 py-3 text-xs sm:text-sm font-black text-slate-950 hover:bg-amber-400 shadow-md transition-all active:scale-[0.98]"
+                    >
+                      <span>📲 Znovu ověřit telefon přes SMS (1 min)</span>
+                      <span>→</span>
+                    </button>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="rounded-3xl border border-emerald-200/90 bg-gradient-to-b from-emerald-50/80 to-white p-6 shadow-sm">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Připraveno k okamžitému prodeji
+                      </span>
+                      <h4 className="mt-2 text-xl font-black text-slate-950">
+                        {form.bazos_name || currentAccount?.bazos_name || 'Bazoš prodejní profil'}
+                      </h4>
+                      <p className="mt-0.5 text-xs text-slate-500 font-mono">
+                        {currentAccount?.email}
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-xs text-slate-400 font-medium">Telefon pro inzerci:</p>
+                      <p className="text-sm font-black text-slate-900">
+                        {form.telephone1 || currentAccount?.telephone1 || 'Neuvedeno'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-emerald-200/60 pt-4 text-xs">
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Město odběru:</span>
+                      <span className="font-bold text-slate-800">
+                        {form.location || currentAccount?.location || 'ČR'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Auto-obnova:</span>
+                      <span className="font-bold text-emerald-700">
+                        Zapnuta (každých 60 dní)
+                      </span>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <span className="text-slate-400 block text-[11px]">Stav Bazoš B-kódu:</span>
+                      <span className="font-bold text-emerald-700">✓ Aktivní</span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Status Test Message if triggered */}
               {checkStatusMsg && (
@@ -1031,7 +1101,9 @@ export default function BazosAccountsModal({
                             </span>
                           ) : (
                             <span className="shrink-0 rounded-md bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                              Bez B-kódu
+                              {String(acc.status_cz || '').toLowerCase().includes('not working')
+                                ? '⚠ Expirováno'
+                                : 'Bez B-kódu'}
                             </span>
                           )}
                         </div>

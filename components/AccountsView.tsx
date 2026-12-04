@@ -312,7 +312,15 @@ export default function AccountsView() {
   // Is Bazos verified for active seller?
   const isBazosConnected = useMemo(() => {
     return pairedAccounts.some(
-      (a) => Boolean(a.bazos_bkod?.trim() || a.cookies?.has_bazos_bkod)
+      (a) =>
+        Boolean(a.bazos_bkod?.trim() || a.cookies?.has_bazos_bkod) &&
+        !String(a.status_cz || '').toLowerCase().includes('not working')
+    );
+  }, [pairedAccounts]);
+
+  const isBazosVerificationRequired = useMemo(() => {
+    return pairedAccounts.some((a) =>
+      String(a.status_cz || '').toLowerCase().includes('not working')
     );
   }, [pairedAccounts]);
 
@@ -441,7 +449,7 @@ export default function AccountsView() {
         </div>
       </div>
 
-      {/* Priority Onboarding Banner: Start with Bazos */}
+      {/* Priority Onboarding Banner: Start with Bazos / Re-verify */}
       {!loading && !isBazosConnected ? (
         <div className="mb-6 rounded-3xl border border-amber-300/80 bg-gradient-to-r from-amber-50 via-amber-50/60 to-white p-5 sm:p-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -454,15 +462,19 @@ export default function AccountsView() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-amber-200/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-950">
-                    Krok 1 ze 2: Začněte zde
+                    {isBazosVerificationRequired ? '⚠️ Vyžadováno ověření' : 'Krok 1 ze 2: Začněte zde'}
                   </span>
                   <span className="text-xs font-semibold text-slate-500">Trvá necelou minutu</span>
                 </div>
                 <h2 className="mt-1 text-base sm:text-lg font-black text-slate-950">
-                  Propojte Bazoš – zde se v ČR prodá nejvíce zboží
+                  {isBazosVerificationRequired
+                    ? 'Platnost propojení s Bazošem vypršela – ověřte jej znovu přes SMS'
+                    : 'Propojte Bazoš – zde se v ČR prodá nejvíce zboží'}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600 max-w-2xl leading-relaxed">
-                  Zadejte své telefonní číslo a přepište 4 čísla z SMSky. Během chvilky můžete vystavit svou první nabídku a Prodejomat ji začne sám obnovovat.
+                  {isBazosVerificationRequired
+                    ? 'Bazoš z bezpečnostních důvodů vyžaduje opětovné potvrzení mobilního čísla. Přepište 4 čísla z SMSky a inzerce se okamžitě znovu obnoví.'
+                    : 'Zadejte své telefonní číslo a přepište 4 čísla z SMSky. Během chvilky můžete vystavit svou první nabídku a Prodejomat ji začne sám obnovovat.'}
                 </p>
               </div>
             </div>
@@ -475,7 +487,7 @@ export default function AccountsView() {
               }}
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-amber-500 px-5 py-3 text-xs sm:text-sm font-black text-white hover:bg-amber-600 transition-all shadow-md active:scale-[0.98]"
             >
-              <span>📲 Propojit Bazoš za 1 minutu</span>
+              <span>{isBazosVerificationRequired ? '📲 Znovu ověřit Bazoš (SMS)' : '📲 Propojit Bazoš za 1 minutu'}</span>
               <span>→</span>
             </button>
           </div>

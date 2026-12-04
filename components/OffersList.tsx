@@ -11,6 +11,7 @@ import OfferModal from './OfferModal';
 import SellerAccountSwitcher from './SellerAccountSwitcher';
 import PairedAccountSwitcher from './PairedAccountSwitcher';
 import TrialOnboardingChecklist from './TrialOnboardingChecklist';
+import BazosReverificationBanner from './BazosReverificationBanner';
 import AdminWebTrafficStats from './admin/AdminWebTrafficStats';
 import { formatPhoneNumber, isOfferHiddenFromListings } from './offerStatus';
 import { resolveLinkedEmails, resolvePairedUserAccounts, getSubaccountFilterEmails } from '@/lib/sellerAccounts';
@@ -493,6 +494,44 @@ export default function OffersList({ mode = 'user' }: OffersListProps) {
   const activeSellerEmail =
     selectedSeller?.email || selectedCustomEmail || myEmail;
 
+  // Check if active seller / subaccount needs Bazoš re-verification (cookie invalid / SMS needed)
+  const isBazosReverificationRequired = useMemo(() => {
+    if (mode === 'admin') return false;
+    const isNotWorking = (s?: string | null) => {
+      const val = String(s || '').toLowerCase().trim();
+      return val === 'not working' || val === 'chyba' || val.includes('not working');
+    };
+
+    if (selectedSubaccount) {
+      return isNotWorking(selectedSubaccount.status_cz);
+    }
+    if (selectedSeller) {
+      return isNotWorking(selectedSeller.status_cz);
+    }
+    return pairedAccounts.some((a) => isNotWorking(a.status_cz));
+  }, [mode, selectedSubaccount, selectedSeller, pairedAccounts]);
+
+  const reverifyAccountTarget = useMemo(() => {
+    const isNotWorking = (s?: string | null) => {
+      const val = String(s || '').toLowerCase().trim();
+      return val === 'not working' || val === 'chyba' || val.includes('not working');
+    };
+
+    if (selectedSubaccount && isNotWorking(selectedSubaccount.status_cz)) {
+      return selectedSubaccount;
+    }
+    if (selectedSeller && isNotWorking(selectedSeller.status_cz)) {
+      return selectedSeller;
+    }
+    return (
+      pairedAccounts.find((a) => isNotWorking(a.status_cz)) ||
+      selectedSubaccount ||
+      selectedSeller ||
+      pairedAccounts[0] ||
+      null
+    );
+  }, [selectedSubaccount, selectedSeller, pairedAccounts]);
+
   return (
     <div>
       {/* Top Header */}
@@ -569,8 +608,22 @@ export default function OffersList({ mode = 'user' }: OffersListProps) {
         </div>
       </div>
 
-      {/* Trial / first-value activation – zobrazuje se pouze novým prodejcům před vložením prvního inzerátu */}
-      {mode === 'user' && !userLoading && !loading && !searchQuery && !isFiltered && offers.length === 0 && (
+      {/* 1. Reverifikace Bazoše: Zobrazuje se POUZE pro účet s neplatnou cookie (vyžaduje SMS ověření) */}
+      {isBazosReverificationRequired && (
+        <div className="mb-6">
+          <BazosReverificationBanner
+            account={reverifyAccountTarget}
+            reverifyHref={
+              reverifyAccountTarget?.email
+                ? `/accounts?open=bazos&account=${encodeURIComponent(reverifyAccountTarget.email)}`
+                : '/accounts?open=bazos'
+            }
+          />
+        </div>
+      )}
+
+      {/* 2. Trial / first-value activation – zobrazuje se novým prodejcům pouze pokud Bazoš NEvyžaduje reverifikaci */}
+      {!isBazosReverificationRequired && mode === 'user' && !userLoading && !loading && !searchQuery && !isFiltered && offers.length === 0 && (
         <div className="mb-6">
           <TrialOnboardingChecklist
             hasPairedAccounts={pairedAccounts.length > 0}
