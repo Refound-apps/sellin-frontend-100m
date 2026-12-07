@@ -132,6 +132,20 @@ function AuthForm() {
 
       trackEvent('sign_up', { trial: isTrial, plan: planParam || null, has_session: !!data.session });
 
+      // Slack notifikace týmu — fire-and-forget, nesmí blokovat UX
+      if (data.user?.id && data.user.email) {
+        void fetch('/api/notify/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: data.user.id,
+            email: data.user.email,
+            trial: isTrial,
+            plan: planParam || null,
+          }),
+        }).catch(() => {});
+      }
+
       // Pokud Supabase nevyžaduje potvrzení e-mailu a uživatel má aktivní session:
       if (data.session) {
         router.push(redirectTo);

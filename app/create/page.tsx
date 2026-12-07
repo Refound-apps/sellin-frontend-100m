@@ -1766,7 +1766,7 @@ function CreateOfferContent() {
         </div>
 
         {/* MOBILE STICKY BOTTOM BAR (Na mobilu vždy snadno dostupné publikování bez scrollování) */}
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] flex items-center justify-between gap-3">
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-slate-500">
               {formData.marketplace.length} portálů • {imageList.length} fotek

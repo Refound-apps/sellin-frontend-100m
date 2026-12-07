@@ -126,9 +126,10 @@ export function buildProdejomatMetadata(
     icons: {
       icon: [
         { url: '/favicon.svg', type: 'image/svg+xml' },
-        { url: '/icon', type: 'image/png' },
+        { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       ],
-      apple: [{ url: '/apple-icon', type: 'image/png' }],
+      apple: [{ url: '/apple-icon', sizes: '180x180', type: 'image/png' }],
     },
   };
 }
@@ -137,8 +138,9 @@ export const prodejomatViewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: light)', color: '#020617' },
     { media: '(prefers-color-scheme: dark)', color: '#020617' },
   ],
   colorScheme: 'light',
