@@ -184,6 +184,7 @@ export default function Navigation() {
 
   const sellerNavItems = [
     { href: '/', label: 'Moje nabídka', exact: true },
+    { href: '/quick-create', label: 'AI Foťák', exact: false },
     { href: '/create', label: 'Vytvořit inzerát', exact: false },
     { href: '/rezervace', label: 'Rezervace', exact: false },
     { href: '/accounts', label: 'Napojení účtů', exact: false },
@@ -512,12 +513,12 @@ export default function Navigation() {
     </nav>
 
     {/* MOBILNÍ SPODNÍ NAVIGAČNÍ LIŠTA (PWA Bottom Bar - skutečně fixovaná u spodního okraje obrazovky) */}
-    {user && !isAdminSection && pathname !== '/create' && (
+    {user && !isAdminSection && pathname !== '/create' && pathname !== '/quick-create' && (
       <aside
         aria-label="Mobilní navigace aplikace"
         className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-6px_25px_rgba(15,23,42,0.12)] pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 px-2"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-0.5">
           {/* 1. Moje nabídka */}
           {(() => {
             const isActive = pathname === '/';
@@ -538,7 +539,7 @@ export default function Navigation() {
                     d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
                   />
                 </svg>
-                <span className="text-[11px] mt-1 tracking-tight">Nabídka</span>
+                <span className="text-[10px] mt-1 tracking-tight">Nabídka</span>
                 <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
               </Link>
             );
@@ -566,13 +567,37 @@ export default function Navigation() {
                     />
                   </svg>
                 </div>
-                <span className="text-[11px] mt-1 tracking-tight">Inzerát</span>
+                <span className="text-[10px] mt-1 tracking-tight">Inzerát</span>
                 <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
               </Link>
             );
           })()}
 
-          {/* 3. Rezervace */}
+          {/* 3. AI Foťák (Středová rychlá akce) */}
+          <Link
+            href="/quick-create?start=camera"
+            className="flex flex-col items-center justify-center py-0.5 px-1 rounded-xl transition-all touch-manipulation min-h-[48px] active:scale-95"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-emerald-400 shadow-md shadow-slate-950/20">
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.1}
+                  d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.1}
+                  d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"
+                />
+              </svg>
+            </div>
+            <span className="text-[10px] mt-0.5 font-extrabold tracking-tight text-slate-950">AI Foťák</span>
+          </Link>
+
+          {/* 4. Rezervace */}
           {(() => {
             const isActive = pathname === '/rezervace' || pathname.startsWith('/rezervace/');
             return (
@@ -592,13 +617,13 @@ export default function Navigation() {
                     d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                   />
                 </svg>
-                <span className="text-[11px] mt-1 tracking-tight">Rezervace</span>
+                <span className="text-[10px] mt-1 tracking-tight">Rezervace</span>
                 <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
               </Link>
             );
           })()}
 
-          {/* 4. Napojení účtů & kanály */}
+          {/* 5. Napojení účtů & kanály */}
           {(() => {
             const isActive = pathname === '/accounts' || pathname.startsWith('/accounts/');
             return (
@@ -618,7 +643,7 @@ export default function Navigation() {
                     d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
                   />
                 </svg>
-                <span className="text-[11px] mt-1 tracking-tight">Účty</span>
+                <span className="text-[10px] mt-1 tracking-tight">Účty</span>
                 <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
               </Link>
             );

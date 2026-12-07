@@ -889,12 +889,150 @@ export type Database = {
         }
         Relationships: []
       }
+      offer_category: {
+        Row: {
+          bazos: string | null
+          bazossk: string | null
+          created_at: string | null
+          facebook: string | null
+          id: number
+          name: string | null
+          sbazar: string | null
+          section: string | null
+        }
+        Insert: {
+          bazos?: string | null
+          bazossk?: string | null
+          created_at?: string | null
+          facebook?: string | null
+          id?: number
+          name?: string | null
+          sbazar?: string | null
+          section?: string | null
+        }
+        Update: {
+          bazos?: string | null
+          bazossk?: string | null
+          created_at?: string | null
+          facebook?: string | null
+          id?: number
+          name?: string | null
+          sbazar?: string | null
+          section?: string | null
+        }
+        Relationships: []
+      }
+      offer_drafts: {
+        Row: {
+          autorenew_freq: string
+          batch_id: string | null
+          bb_email: string
+          category_id: number | null
+          condition_notes: string | null
+          created_at: string
+          description: string | null
+          error_message: string | null
+          grading_grade: string | null
+          grading_label: string | null
+          id: string
+          images: Json
+          location: string | null
+          marketplace: Json
+          needs_check: Json
+          parameters: Json
+          price: number | null
+          price_agreement: boolean
+          price_comparables: Json
+          price_unit: string
+          published_offer_bb_id: string | null
+          status: string
+          title: string | null
+          updated_at: string
+          user_id: string
+          vertical: string | null
+          voice_transcript: string | null
+          zipcode: string | null
+        }
+        Insert: {
+          autorenew_freq?: string
+          batch_id?: string | null
+          bb_email: string
+          category_id?: number | null
+          condition_notes?: string | null
+          created_at?: string
+          description?: string | null
+          error_message?: string | null
+          grading_grade?: string | null
+          grading_label?: string | null
+          id?: string
+          images?: Json
+          location?: string | null
+          marketplace?: Json
+          needs_check?: Json
+          parameters?: Json
+          price?: number | null
+          price_agreement?: boolean
+          price_comparables?: Json
+          price_unit?: string
+          published_offer_bb_id?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+          vertical?: string | null
+          voice_transcript?: string | null
+          zipcode?: string | null
+        }
+        Update: {
+          autorenew_freq?: string
+          batch_id?: string | null
+          bb_email?: string
+          category_id?: number | null
+          condition_notes?: string | null
+          created_at?: string
+          description?: string | null
+          error_message?: string | null
+          grading_grade?: string | null
+          grading_label?: string | null
+          id?: string
+          images?: Json
+          location?: string | null
+          marketplace?: Json
+          needs_check?: Json
+          parameters?: Json
+          price?: number | null
+          price_agreement?: boolean
+          price_comparables?: Json
+          price_unit?: string
+          published_offer_bb_id?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+          vertical?: string | null
+          voice_transcript?: string | null
+          zipcode?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       get_current_user_role: { Args: never; Returns: string }
+      get_price_comparables: {
+        Args: {
+          max_rows?: number
+          preferred_email?: string | null
+          search_terms: string[]
+        }
+        Returns: {
+          is_own: boolean
+          price: number
+          title: string
+        }[]
+      }
       increment_shop_visit: { Args: { p_shop_id: string }; Returns: undefined }
       increment_prodejomat_visit: { Args: never; Returns: undefined }
       get_crm_stats: { Args: never; Returns: Json }

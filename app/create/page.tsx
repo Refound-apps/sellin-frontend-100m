@@ -14,6 +14,8 @@ import { User } from '@/lib/types';
 import SellerAccountSwitcher from '@/components/SellerAccountSwitcher';
 import { resolvePairedUserAccounts } from '@/lib/sellerAccounts';
 import BazosVerificationModal from '@/components/accounts/BazosVerificationModal';
+import AiProductBadge from '@/components/quick-create/AiProductBadge';
+import type { OfferDraft } from '@/lib/quickCreate';
 
 const BAZOS_TITLE_MAX = 59;
 const LAST_BB_EMAIL_KEY = 'sellin_last_bb_email';
@@ -54,8 +56,14 @@ function CreateOfferContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlAccountParam = searchParams?.get('account') || searchParams?.get('seller') || null;
+  const urlDraftId = searchParams?.get('draftId') || null;
 
   const supabase = useMemo(() => createClient(), []);
+
+  // Optional AI intake module bridge (strictly additive, zero impact on classic form)
+  const [activeDraftsCount, setActiveDraftsCount] = useState<number>(0);
+  const [loadedAiDraft, setLoadedAiDraft] = useState<OfferDraft | null>(null);
+  const draftAppliedRef = useRef(false);
 
   // Form & Process State
   const [loading, setLoading] = useState(false);
@@ -503,6 +511,56 @@ function CreateOfferContent() {
     }
   };
 
+  // Fetch count of active AI drafts (non-blocking) + optional ?draftId prefill
+  useEffect(() => {
+    let active = true;
+    fetch('/api/drafts', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.success && typeof json.count === 'number') {
+          setActiveDraftsCount(json.count);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!urlDraftId || loadingAccounts || draftAppliedRef.current) return;
+    let active = true;
+    fetch(`/api/drafts/${encodeURIComponent(urlDraftId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.success || !json.draft) return;
+        const draft = json.draft as OfferDraft;
+        draftAppliedRef.current = true;
+        setLoadedAiDraft(draft);
+        if (draft.images.length > 0) {
+          setImageList(draft.images.slice(0, 20));
+        }
+        setFormData((prev) => ({
+          ...prev,
+          title: (draft.title || prev.title).slice(0, BAZOS_TITLE_MAX),
+          description: draft.description || prev.description,
+          price: draft.price != null ? String(draft.price) : prev.price,
+          price_agreement: Boolean(draft.price_agreement || draft.price_unit === 'agreement'),
+          location: draft.location || prev.location,
+          zipcode: draft.zipcode || prev.zipcode,
+          bb_email: draft.bb_email || prev.bb_email,
+          marketplace: draft.marketplace.length > 0 ? draft.marketplace : prev.marketplace,
+          autorenew_freq: draft.autorenew_freq || prev.autorenew_freq,
+          categoryId: draft.category_id || prev.categoryId,
+        }));
+        showTemplateToast('AI koncept načten do formuláře — zkontrolujte údaje a publikujte.');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [urlDraftId, loadingAccounts]);
+
   // Admin Switcher action: select another seller
   const handleSelectSeller = async (user: User | null, customEmail?: string) => {
     if (user) {
@@ -854,6 +912,15 @@ function CreateOfferContent() {
 
       rememberBbEmail(formData.bb_email);
 
+      // If created from an AI intake draft, mark draft as published (best-effort)
+      if (urlDraftId) {
+        await fetch(`/api/drafts/${encodeURIComponent(urlDraftId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'published' }),
+        }).catch(() => {});
+      }
+
       // Return back to "Moje nabídka" with the active seller filter preserved
       const returnAccount = selectedSeller?.email || selectedCustomEmail;
       router.push(returnAccount ? `/?account=${encodeURIComponent(returnAccount)}` : '/');
@@ -954,6 +1021,80 @@ function CreateOfferContent() {
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {/* Kompaktní vstup do AI foto modulu (neinvazivní nad stávajícím formulářem) */}
+      <div className="mb-5 flex flex-col gap-3 rounded-3xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/60 p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-emerald-400 shadow-xs">
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-extrabold text-slate-950">
+              Rychlé vytvoření foťákem (AI dávka)
+            </p>
+            <p className="text-[11px] sm:text-xs text-slate-600">
+              Nafotíte více produktů za sebou — AI doplní grading A/B/C, rozměry, cenu i popis.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/quick-create?start=camera"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-950 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-slate-800 active:scale-95 transition-all"
+          >
+            Spustit AI foťák
+          </Link>
+          {activeDraftsCount > 0 && (
+            <Link
+              href="/quick-create"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-extrabold text-emerald-900 hover:bg-emerald-50 active:scale-95 transition-all"
+            >
+              <span>Koncepty</span>
+              <span className="inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-black text-white">
+                {activeDraftsCount}
+              </span>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Zobrazení AI inspekce, pokud byl otevřen koncept z AI modulu */}
+      {loadedAiDraft && (
+        <div className="mb-5 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-slate-900">
+              AI analýza produktu
+            </span>
+            <Link
+              href="/quick-create"
+              className="text-xs font-bold text-emerald-700 hover:text-emerald-900"
+            >
+              Zpět na koncepty →
+            </Link>
+          </div>
+          <AiProductBadge
+            grade={loadedAiDraft.grading_grade}
+            gradeLabel={loadedAiDraft.grading_label}
+            conditionNotes={loadedAiDraft.condition_notes}
+            vertical={loadedAiDraft.vertical}
+            parameters={loadedAiDraft.parameters}
+            needsCheck={loadedAiDraft.needs_check}
+          />
         </div>
       )}
 
