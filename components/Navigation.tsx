@@ -322,7 +322,8 @@ export default function Navigation() {
   const currentNavItems = sellerNavItems;
 
   return (
-    <nav className="sticky top-0 z-40 border-b border-[hsl(214_24%_88%)] bg-white/80 backdrop-blur-xl">
+    <>
+      <nav className="sticky top-0 z-40 border-b border-[hsl(214_24%_88%)] bg-white/80 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-4 sm:gap-6">
           {/* Logo & Hlavní navigace */}
@@ -508,108 +509,123 @@ export default function Navigation() {
           </div>
         )}
       </div>
-
-      {/* MOBILNÍ SPODNÍ NAVIGAČNÍ LIŠTA (PWA Bottom Bar pro přihlášené prodejce) */}
-      {user && !isAdminSection && pathname !== '/create' && (
-        <aside
-          aria-label="Mobilní navigace aplikace"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(15,23,42,0.08)] pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1 px-3"
-        >
-          <div className="mx-auto flex max-w-md items-center justify-around gap-1">
-            {/* 1. Moje nabídka */}
-            {(() => {
-              const isActive = pathname === '/';
-              return (
-                <Link
-                  href="/"
-                  className={`flex flex-1 flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all touch-manipulation min-h-[48px] ${
-                    isActive
-                      ? 'text-slate-950 font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={isActive ? 2.3 : 1.8}
-                      d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                    />
-                  </svg>
-                  <span className="text-[10px] mt-0.5 tracking-tight">Nabídka</span>
-                  {isActive && <span className="h-1 w-1 rounded-full bg-emerald-500 mt-0.5" />}
-                </Link>
-              );
-            })()}
-
-            {/* 2. Vytvořit inzerát (výrazné středové tlačítko ovladatelné palcem) */}
-            <Link
-              href="/create"
-              className="flex flex-col items-center justify-center -mt-3.5 px-2 touch-manipulation group"
-              aria-label="Vytvořit nový inzerát"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-950/20 ring-4 ring-white group-active:scale-95 transition-all">
-                <svg className="h-6 w-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M12 4v16m8-8H4" />
-                </svg>
-              </div>
-              <span className="text-[10px] font-bold text-slate-800 mt-1">Inzerát</span>
-            </Link>
-
-            {/* 3. Rezervace */}
-            {(() => {
-              const isActive = pathname === '/rezervace' || pathname.startsWith('/rezervace/');
-              return (
-                <Link
-                  href="/rezervace"
-                  className={`flex flex-1 flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all touch-manipulation min-h-[48px] ${
-                    isActive
-                      ? 'text-slate-950 font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={isActive ? 2.3 : 1.8}
-                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  <span className="text-[10px] mt-0.5 tracking-tight">Rezervace</span>
-                  {isActive && <span className="h-1 w-1 rounded-full bg-emerald-500 mt-0.5" />}
-                </Link>
-              );
-            })()}
-
-            {/* 4. Napojení účtů & kanály */}
-            {(() => {
-              const isActive = pathname === '/accounts' || pathname.startsWith('/accounts/');
-              return (
-                <Link
-                  href="/accounts"
-                  className={`flex flex-1 flex-col items-center justify-center py-1.5 px-2 rounded-xl transition-all touch-manipulation min-h-[48px] ${
-                    isActive
-                      ? 'text-slate-950 font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={isActive ? 2.3 : 1.8}
-                      d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-                    />
-                  </svg>
-                  <span className="text-[10px] mt-0.5 tracking-tight">Účty</span>
-                  {isActive && <span className="h-1 w-1 rounded-full bg-emerald-500 mt-0.5" />}
-                </Link>
-              );
-            })()}
-          </div>
-        </aside>
-      )}
     </nav>
-  );
+
+    {/* MOBILNÍ SPODNÍ NAVIGAČNÍ LIŠTA (PWA Bottom Bar - skutečně fixovaná u spodního okraje obrazovky) */}
+    {user && !isAdminSection && pathname !== '/create' && (
+      <aside
+        aria-label="Mobilní navigace aplikace"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-6px_25px_rgba(15,23,42,0.12)] pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 px-2"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1">
+          {/* 1. Moje nabídka */}
+          {(() => {
+            const isActive = pathname === '/';
+            return (
+              <Link
+                href="/"
+                className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all touch-manipulation min-h-[48px] active:scale-95 ${
+                  isActive
+                    ? 'text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-slate-700 font-medium'
+                }`}
+              >
+                <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={isActive ? 2.3 : 1.8}
+                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                  />
+                </svg>
+                <span className="text-[11px] mt-1 tracking-tight">Nabídka</span>
+                <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
+              </Link>
+            );
+          })()}
+
+          {/* 2. Vytvořit inzerát */}
+          {(() => {
+            const isActive = pathname === '/create';
+            return (
+              <Link
+                href="/create"
+                className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all touch-manipulation min-h-[48px] active:scale-95 ${
+                  isActive
+                    ? 'text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-slate-700 font-medium'
+                }`}
+              >
+                <div className="relative flex items-center justify-center">
+                  <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={isActive ? 2.3 : 1.8}
+                      d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                </div>
+                <span className="text-[11px] mt-1 tracking-tight">Inzerát</span>
+                <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
+              </Link>
+            );
+          })()}
+
+          {/* 3. Rezervace */}
+          {(() => {
+            const isActive = pathname === '/rezervace' || pathname.startsWith('/rezervace/');
+            return (
+              <Link
+                href="/rezervace"
+                className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all touch-manipulation min-h-[48px] active:scale-95 ${
+                  isActive
+                    ? 'text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-slate-700 font-medium'
+                }`}
+              >
+                <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={isActive ? 2.3 : 1.8}
+                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
+                </svg>
+                <span className="text-[11px] mt-1 tracking-tight">Rezervace</span>
+                <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
+              </Link>
+            );
+          })()}
+
+          {/* 4. Napojení účtů & kanály */}
+          {(() => {
+            const isActive = pathname === '/accounts' || pathname.startsWith('/accounts/');
+            return (
+              <Link
+                href="/accounts"
+                className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all touch-manipulation min-h-[48px] active:scale-95 ${
+                  isActive
+                    ? 'text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-slate-700 font-medium'
+                }`}
+              >
+                <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={isActive ? 2.3 : 1.8}
+                    d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                  />
+                </svg>
+                <span className="text-[11px] mt-1 tracking-tight">Účty</span>
+                <span className={`h-1 w-1 rounded-full mt-0.5 transition-colors ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
+              </Link>
+            );
+          })()}
+        </div>
+      </aside>
+    )}
+  </>
+);
 }
