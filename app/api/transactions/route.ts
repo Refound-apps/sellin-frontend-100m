@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { backendFetch } from '@/lib/backend';
 import { resolveCallerOfferScope } from '@/lib/offerScope';
+import { queryAdminTransactions } from '@/lib/supabase/directQueries';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,21 +26,30 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const backendRes = await backendFetch(`/api/transactions?${searchParams.toString()}`);
+    const limit = parseInt(searchParams.get('limit') || '50', 10) || 50;
+    const offset = parseInt(searchParams.get('offset') || '0', 10) || 0;
 
-    if (!backendRes.ok) {
-      return NextResponse.json(
-        { success: false, error: 'Chyba při komunikaci s backend serverem.' },
-        { status: backendRes.status }
-      );
-    }
+    const result = await queryAdminTransactions(supabase, {
+      limit,
+      offset,
+      search: searchParams.get('search'),
+      marketplace: searchParams.get('marketplace'),
+      condition: searchParams.get('condition'),
+      autorenew: searchParams.get('autorenew'),
+    });
 
-    const data = await backendRes.json();
-    return NextResponse.json(data);
+    return NextResponse.json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      limit: result.limit,
+      offset: result.offset,
+      stats: result.stats,
+    });
   } catch (err: unknown) {
-    console.error('Error proxying transactions API:', err);
+    console.error('Error fetching transactions from Supabase:', err);
     return NextResponse.json(
-      { success: false, error: 'Nepodařilo se připojit k backend serveru.' },
+      { success: false, error: 'Nepodařilo se načíst transakce.' },
       { status: 500 }
     );
   }

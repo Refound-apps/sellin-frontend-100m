@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { backendFetch } from '@/lib/backend';
 import { findShopByIdentity, shopInventoryEmails } from '@/lib/shop/resolveShop';
+import { queryShopOffers } from '@/lib/supabase/directQueries';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,29 +61,31 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const backendParams = new URLSearchParams();
-    backendParams.set('emails', emails.join(','));
-
     const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '24', 10) || 24, 1), 200);
     const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10) || 0, 0);
-    backendParams.set('limit', String(limit));
-    backendParams.set('offset', String(offset));
 
-    for (const key of ['search', 'type', 'season', 'width', 'profile', 'rim', 'brand', 'pcd', 'sort'] as const) {
-      const v = searchParams.get(key);
-      if (v) backendParams.set(key, v);
-    }
+    const result = await queryShopOffers(supabase, {
+      emails,
+      limit,
+      offset,
+      search: searchParams.get('search'),
+      type: searchParams.get('type'),
+      season: searchParams.get('season'),
+      width: searchParams.get('width'),
+      profile: searchParams.get('profile'),
+      rim: searchParams.get('rim'),
+      brand: searchParams.get('brand'),
+      pcd: searchParams.get('pcd'),
+      sort: searchParams.get('sort'),
+    });
 
-    const backendRes = await backendFetch(`/api/shop/offers?${backendParams.toString()}`);
-    if (!backendRes.ok) {
-      return NextResponse.json(
-        { success: false, error: 'Chyba při komunikaci s backend serverem.' },
-        { status: backendRes.status }
-      );
-    }
-
-    const data = await backendRes.json();
-    return NextResponse.json(data);
+    return NextResponse.json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      limit: result.limit,
+      offset: result.offset,
+    });
   } catch (err: unknown) {
     console.error('GET /api/shop/offers error:', err);
     return NextResponse.json(

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { backendFetch } from '@/lib/backend';
 import { resolveCallerOfferScope } from '@/lib/offerScope';
+import { queryAppOfferById } from '@/lib/supabase/directQueries';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,21 +22,25 @@ async function authorizeOfferAccess(offerId: string) {
     return { ok: false as const, status: 401, error: 'Neautorizováno' };
   }
 
-  const { isAdmin, allowedEmails } = await resolveCallerOfferScope(supabase, user);
-
-  const backendRes = await backendFetch(`/api/offers/${offerId}`);
-  const payload = await backendRes.json().catch(() => null);
-
-  if (!backendRes.ok) {
-    return {
-      ok: false as const,
-      status: backendRes.status,
-      error: payload?.error || 'Nabídka nenalezena',
-      payload,
-    };
+  const numericId = parseInt(offerId, 10);
+  if (!Number.isFinite(numericId) || numericId <= 0) {
+    return { ok: false as const, status: 404, error: 'Nabídka nenalezena' };
   }
 
-  const offer = payload?.data ?? payload;
+  const [{ isAdmin, allowedEmails }, result] = await Promise.all([
+    resolveCallerOfferScope(supabase, user),
+    queryAppOfferById(supabase, numericId),
+  ]);
+
+  if (!result.found) {
+    return { ok: false as const, status: 404, error: 'Nabídka nenalezena' };
+  }
+
+  if (result.forbidden || !result.data) {
+    return { ok: false as const, status: 403, error: 'Nemáte přístup k této nabídce' };
+  }
+
+  const offer = result.data;
   const owner = offerOwnerEmail(offer);
 
   if (!isAdmin) {
@@ -49,7 +54,7 @@ async function authorizeOfferAccess(offerId: string) {
     isAdmin,
     allowedEmails,
     offer,
-    payload,
+    payload: { success: true, data: offer },
   };
 }
 
@@ -68,9 +73,9 @@ export async function GET(
     }
     return NextResponse.json(access.payload);
   } catch (err: unknown) {
-    console.error('Error proxying offer GET:', err);
+    console.error('Error fetching offer from Supabase:', err);
     return NextResponse.json(
-      { success: false, error: 'Nepodařilo se připojit k backend serveru.' },
+      { success: false, error: 'Nepodařilo se načíst nabídku.' },
       { status: 500 }
     );
   }

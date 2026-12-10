@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { backendFetch } from '@/lib/backend';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +16,23 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'Neautorizováno' }, { status: 401 });
     }
 
-    const backendRes = await backendFetch('/api/categories');
-    const data = await backendRes.json().catch(() => null);
-    return NextResponse.json(data, { status: backendRes.status });
+    const { data, error } = await supabase
+      .from('offer_category')
+      .select('id, bazos, sbazar, facebook, bazossk')
+      .order('id', { ascending: true });
+
+    if (error) {
+      console.error('GET /api/categories Supabase error:', error);
+      return NextResponse.json(
+        { success: false, error: 'Nepodařilo se načíst kategorie.' },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: data || [],
+    });
   } catch (err: unknown) {
     console.error('GET /api/categories error:', err);
     return NextResponse.json(

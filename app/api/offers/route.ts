@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { backendFetch } from '@/lib/backend';
 import { constrainEmailsToAllowed, resolveCallerOfferScope } from '@/lib/offerScope';
+import { queryAppOffers } from '@/lib/supabase/directQueries';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,29 +43,20 @@ export async function GET(request: NextRequest) {
         : null);
     const requestedExact = parseEmailList(exactRaw);
 
-    const backendParams = new URLSearchParams();
-
     const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '50', 10) || 50, 1), 100);
     const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10) || 0, 0);
-    backendParams.set('limit', String(limit));
-    backendParams.set('offset', String(offset));
+    const search = searchParams.get('search')?.trim() || null;
 
-    const search = searchParams.get('search');
-    if (search?.trim()) {
-      backendParams.set('search', search.trim());
-    }
+    let emails: string[] | null = null;
+    let exactEmails: string[] | null = null;
 
     if (isAdmin) {
-      // Admin: optional filter; no emails = platform-wide list (admin UI)
       if (requestedExact.length > 0) {
-        backendParams.set('exact_bb_email', requestedExact.join(','));
-        backendParams.set('exact', '1');
-        backendParams.set('emails', requestedExact.join(','));
+        exactEmails = requestedExact;
       } else if (requestedEmails.length > 0) {
-        backendParams.set('emails', requestedEmails.join(','));
+        emails = requestedEmails;
       }
     } else {
-      // Seller: never unscoped
       if (allowedEmails.length === 0) {
         return NextResponse.json({
           success: true,
@@ -87,30 +78,41 @@ export async function GET(request: NextRequest) {
             offset,
           });
         }
-        backendParams.set('exact_bb_email', exact.join(','));
-        backendParams.set('exact', '1');
-        backendParams.set('emails', exact.join(','));
+        exactEmails = exact;
       } else {
         const scoped = constrainEmailsToAllowed(requestedEmails, allowedEmails);
-        backendParams.set('emails', scoped.join(','));
+        if (scoped.length === 0) {
+          return NextResponse.json({
+            success: true,
+            data: [],
+            total: 0,
+            limit,
+            offset,
+          });
+        }
+        emails = scoped;
       }
     }
 
-    const backendRes = await backendFetch(`/api/offers?${backendParams.toString()}`);
+    const result = await queryAppOffers(supabase, {
+      limit,
+      offset,
+      search,
+      emails,
+      exact_bb_email: exactEmails,
+    });
 
-    if (!backendRes.ok) {
-      return NextResponse.json(
-        { success: false, error: 'Chyba při komunikaci s backend serverem.' },
-        { status: backendRes.status }
-      );
-    }
-
-    const data = await backendRes.json();
-    return NextResponse.json(data);
+    return NextResponse.json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      limit: result.limit,
+      offset: result.offset,
+    });
   } catch (err: unknown) {
-    console.error('Error proxying offers API:', err);
+    console.error('Error fetching offers from Supabase:', err);
     return NextResponse.json(
-      { success: false, error: 'Nepodařilo se připojit k backend serveru.' },
+      { success: false, error: 'Nepodařilo se načíst inzeráty.' },
       { status: 500 }
     );
   }

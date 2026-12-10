@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOfferPricingInfo, getOfferSpecsList } from '@/components/shop/offerMeta';
-import { backendFetch } from '@/lib/backend';
 import { createClient } from '@/lib/supabase/server';
 import { findShopByIdentity, shopInventoryEmails } from '@/lib/shop/resolveShop';
+import { queryShopOffers } from '@/lib/supabase/directQueries';
 import { ShopOffer } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -35,36 +35,16 @@ export async function GET(request: NextRequest) {
     const phoneHref = shop.phone_href || '';
     const customDomain = shop.custom_domain || host;
 
-    const backendParams = new URLSearchParams();
     const query = searchParams.get('q') || searchParams.get('search') || '';
-    if (query) backendParams.set('search', query);
-
     const type = searchParams.get('type');
-    if (type) backendParams.set('type', type);
-
     const season = searchParams.get('season');
-    if (season) backendParams.set('season', season);
-
     const width = searchParams.get('width');
-    if (width) backendParams.set('width', width);
-
     const profile = searchParams.get('profile');
-    if (profile) backendParams.set('profile', profile);
-
     const rim = searchParams.get('rim');
-    if (rim) backendParams.set('rim', rim);
-
     const brand = searchParams.get('brand');
-    if (brand) backendParams.set('brand', brand);
-
     const sort = searchParams.get('sort') || 'newest';
-    backendParams.set('sort', sort);
-
-    const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
-    backendParams.set('limit', String(limit));
-
-    const offset = parseInt(searchParams.get('offset') || '0', 10);
-    backendParams.set('offset', String(offset));
+    const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '50', 10) || 50, 1), 100);
+    const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10) || 0, 0);
 
     if (linkedEmails.length === 0) {
       return NextResponse.json({
@@ -75,23 +55,22 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    backendParams.set('emails', linkedEmails.join(','));
+    const result = await queryShopOffers(supabase, {
+      emails: linkedEmails,
+      limit,
+      offset,
+      search: query || null,
+      type,
+      season,
+      width,
+      profile,
+      rim,
+      brand,
+      sort,
+    });
 
-    const res = await backendFetch(`/api/shop/offers?${backendParams.toString()}`);
-
-    if (!res.ok) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Chyba při načítání katalogu z databáze',
-        },
-        { status: 502 }
-      );
-    }
-
-    const json = await res.json();
-    const rawOffers: ShopOffer[] = json.data || [];
-    const total = json.total ?? rawOffers.length;
+    const rawOffers: ShopOffer[] = result.data || [];
+    const total = result.total ?? rawOffers.length;
 
     // Transform to structured AI-ready catalog format
     const origin = customDomain ? `https://${customDomain}` : request.nextUrl.origin;
@@ -108,7 +87,9 @@ export async function GET(request: NextRequest) {
       const etSpec = specs.find((s) => s.label.includes('ET'))?.value || null;
       const widthSpec = specs.find((s) => s.label.includes('Šířka'))?.value || null;
       const typeSpec = specs.find((s) => s.label === 'Typ')?.value || 'Pneumatiky / Disky';
-      const rimVal = specs.find((s) => s.label === 'Průměr')?.value?.replace(/[^0-9]/g, '') || (sizeSpec ? sizeSpec.match(/R(\d+)/i)?.[1] || null : null);
+      const rimVal =
+        specs.find((s) => s.label === 'Průměr')?.value?.replace(/[^0-9]/g, '') ||
+        (sizeSpec ? sizeSpec.match(/R(\d+)/i)?.[1] || null : null);
 
       return {
         id: offer.id,

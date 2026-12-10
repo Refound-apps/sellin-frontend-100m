@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { backendFetch } from '@/lib/backend';
 import { resolveCallerOfferScope } from '@/lib/offerScope';
+import { queryAppOfferById } from '@/lib/supabase/directQueries';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +27,13 @@ export async function POST(
     const { isAdmin, allowedEmails } = await resolveCallerOfferScope(supabase, user);
 
     if (!isAdmin) {
-      const offerRes = await backendFetch(`/api/offers/${id}`);
-      const offerPayload = await offerRes.json().catch(() => null);
-      const offer = offerPayload?.data ?? offerPayload;
-      const owner = offer?.bb_email?.toLowerCase().trim();
+      const numericId = parseInt(id, 10);
+      const offerResult = Number.isFinite(numericId) && numericId > 0
+        ? await queryAppOfferById(supabase, numericId)
+        : { found: false, forbidden: false, data: null };
+      const owner = offerResult.data?.bb_email?.toLowerCase().trim();
 
-      if (!offerRes.ok || !owner || !allowedEmails.includes(owner)) {
+      if (!offerResult.found || offerResult.forbidden || !owner || !allowedEmails.includes(owner)) {
         return NextResponse.json(
           { success: false, error: 'Nemáte přístup k této nabídce' },
           { status: 403 }

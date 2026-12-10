@@ -1045,6 +1045,59 @@ export type Database = {
         }
         Returns: Json
       }
+      is_caller_admin: { Args: never; Returns: boolean }
+      get_caller_allowed_emails: { Args: never; Returns: string[] }
+      get_app_offers: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_search_tokens?: string[] | null
+          p_phone_digits?: string | null
+          p_emails?: string[] | null
+          p_exact_bb_email?: string[] | null
+        }
+        Returns: Json
+      }
+      get_app_offer_by_id: {
+        Args: { p_id: number }
+        Returns: Json
+      }
+      get_app_offer_details: {
+        Args: { p_bb_offer_id: string }
+        Returns: Json
+      }
+      get_shop_offers: {
+        Args: {
+          p_emails: string[]
+          p_limit?: number
+          p_offset?: number
+          p_search_tokens?: string[] | null
+          p_type?: string | null
+          p_season?: string | null
+          p_width?: string | null
+          p_profile?: string | null
+          p_rim?: string | null
+          p_brand?: string | null
+          p_pcd?: string | null
+          p_sort?: string | null
+        }
+        Returns: Json
+      }
+      get_shop_offer_by_id: {
+        Args: { p_id: number }
+        Returns: Json
+      }
+      get_admin_transactions: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_search_tokens?: string[] | null
+          p_marketplace?: string | null
+          p_condition?: string | null
+          p_autorenew?: string | null
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

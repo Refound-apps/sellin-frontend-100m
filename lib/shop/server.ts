@@ -1,8 +1,13 @@
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import { backendFetch } from '@/lib/backend';
 import type { ShopConfigData, ShopOffer } from '@/lib/types';
 import { findShopByIdentity, shopInventoryEmails } from '@/lib/shop/resolveShop';
+import {
+  collectStoredImages,
+  createPublicSupabaseClient,
+  queryShopOfferById,
+  queryShopOffers,
+} from '@/lib/supabase/directQueries';
 
 const HIDDEN_SHOP_STATES = new Set(['app_archive', 'ok_deleted', 'app_delete']);
 
@@ -34,27 +39,26 @@ export async function fetchShopOffersPage(opts: {
     return { offers: [], total: 0 };
   }
 
-  const limit = opts.limit ?? 100;
-  const offset = opts.offset ?? 0;
-  const params = new URLSearchParams({
-    limit: String(limit),
-    offset: String(offset),
-    sort: 'newest',
-    emails: opts.emails.join(','),
-  });
+  try {
+    const supabase = createPublicSupabaseClient();
+    const result = await queryShopOffers(supabase, {
+      emails: opts.emails,
+      limit: opts.limit ?? 100,
+      offset: opts.offset ?? 0,
+      sort: 'newest',
+    });
 
-  const res = await backendFetch(`/api/shop/offers?${params.toString()}`);
-  if (!res.ok) {
+    const offers = (result.data || []).filter(
+      (o) => !o.state || !HIDDEN_SHOP_STATES.has(String(o.state))
+    );
+    return {
+      offers,
+      total: typeof result.total === 'number' ? result.total : offers.length,
+    };
+  } catch (err) {
+    console.error('fetchShopOffersPage error:', err);
     return { offers: [], total: 0 };
   }
-  const json = await res.json();
-  const offers = ((json.data || []) as ShopOffer[]).filter(
-    (o) => !o.state || !HIDDEN_SHOP_STATES.has(String(o.state))
-  );
-  return {
-    offers,
-    total: typeof json.total === 'number' ? json.total : offers.length,
-  };
 }
 
 export async function fetchAllShopOffers(
@@ -84,16 +88,19 @@ export async function fetchAllShopOffers(
 }
 
 export async function fetchShopOfferById(id: number): Promise<ShopOffer | null> {
-  const res = await backendFetch(`/api/offers/${id}`);
-  if (!res.ok) return null;
-  const json = await res.json();
-  const offer = json.data as ShopOffer | undefined;
-  if (!offer) return null;
-  if (offer.state && HIDDEN_SHOP_STATES.has(String(offer.state))) return null;
-  return {
-    ...offer,
-    id: offer.id ?? (offer as unknown as { 'auto id'?: number })['auto id'] ?? id,
-  };
+  try {
+    const supabase = createPublicSupabaseClient();
+    const offer = await queryShopOfferById(supabase, id);
+    if (!offer) return null;
+    if (offer.state && HIDDEN_SHOP_STATES.has(String(offer.state))) return null;
+    return {
+      ...offer,
+      id: offer.id ?? (offer as unknown as { 'auto id'?: number })['auto id'] ?? id,
+    };
+  } catch (err) {
+    console.error('fetchShopOfferById error:', err);
+    return null;
+  }
 }
 
 /** Load offer only if it belongs to the resolved shop's inventory emails. */
@@ -111,10 +118,9 @@ export async function fetchShopOfferForShop(
 
 export async function fetchShopOfferImages(id: number): Promise<string[]> {
   try {
-    const res = await backendFetch(`/api/shop/offers/${id}/images`);
-    if (!res.ok) return [];
-    const json = await res.json();
-    return (json.data || []) as string[];
+    const offer = await fetchShopOfferById(id);
+    if (!offer) return [];
+    return collectStoredImages(offer as unknown as Record<string, unknown>);
   } catch {
     return [];
   }
